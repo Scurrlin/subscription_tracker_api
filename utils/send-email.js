@@ -2,6 +2,9 @@ import { emailTemplates } from './email-template.js'
 import dayjs from 'dayjs'
 import transporter, { accountEmail } from '../config/nodemailer.js'
 
+// Names come from users, so escape them before they go into the HTML
+const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
 export const sendReminderEmail = async ({ to, type, subscription }) => {
   if(!to || !type) throw new Error('Missing required parameters');
 
@@ -18,7 +21,9 @@ export const sendReminderEmail = async ({ to, type, subscription }) => {
     paymentMethod: subscription.paymentMethod,
   }
 
-  const message = template.generateBody(mailInfo);
+  const message = template.generateBody(
+    Object.fromEntries(Object.entries(mailInfo).map(([key, value]) => [key, escapeHtml(value)]))
+  );
   const subject = template.generateSubject(mailInfo);
 
   const mailOptions = {

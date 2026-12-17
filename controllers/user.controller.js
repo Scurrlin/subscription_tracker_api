@@ -2,7 +2,7 @@ import User from '../models/user.model.js'
 
 export const getUsers = async (req, res, next) => {
   try {
-    const users = await User.find();
+    const users = await User.find().select('name');
 
     res.status(200).json({ success: true, data: users });
   } catch (error) {
@@ -12,6 +12,13 @@ export const getUsers = async (req, res, next) => {
 
 export const getUser = async (req, res, next) => {
   try {
+    // Check if the user is the same as the one in the token
+    if(req.user.id !== req.params.id) {
+      const error = new Error('You are not the owner of this account');
+      error.statusCode = 401;
+      throw error;
+    }
+
     const user = await User.findById(req.params.id).select('-password');
 
     if (!user) {

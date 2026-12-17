@@ -15,21 +15,17 @@ export const sendReminders = serve(async (context) => {
 
   const renewalDate = dayjs(subscription.renewalDate);
 
-  if(renewalDate.isBefore(dayjs())) {
-    console.log(`Renewal date has passed for subscription ${subscriptionId}. Stopping workflow.`);
-    return;
-  }
+  // Upstash runs this function again after every step, so anything that depends on
+  // the current time has to be decided once, inside a step.
+  const reminders = await context.run('choose reminders', () =>
+    renewalDate.isBefore(dayjs())
+      ? []
+      : REMINDERS.filter((days) => !renewalDate.subtract(days, 'day').isBefore(dayjs(), 'day'))
+  );
 
-  for (const daysBefore of REMINDERS) {
-    const reminderDate = renewalDate.subtract(daysBefore, 'day');
-
-    if(reminderDate.isAfter(dayjs())) {
-      await sleepUntilReminder(context, `Reminder ${daysBefore} days before`, reminderDate);
-    }
-
-    if (dayjs().isSame(reminderDate, 'day')) {
-      await triggerReminder(context, `${daysBefore} days before reminder`, subscription);
-    }
+  for (const daysBefore of reminders) {
+    await sleepUntilReminder(context, `Reminder ${daysBefore} days before`, renewalDate.subtract(daysBefore, 'day'));
+    await triggerReminder(context, `${daysBefore} days before reminder`, subscription);
   }
 });
 

@@ -5,11 +5,22 @@ import jwt from 'jsonwebtoken';
 import User from '../models/user.model.js';
 import { JWT_SECRET, JWT_EXPIRES_IN } from '../config/env.js'
 
+// Rejects missing values and objects such as { "$gt": "" }
+const checkCredentials = ({ email, password } = {}) => {
+  if(typeof email !== 'string' || typeof password !== 'string' || password.length < 6) {
+    const error = new Error('An email and a password of at least 6 characters are required');
+    error.statusCode = 400;
+    throw error;
+  }
+}
+
 export const signUp = async (req, res, next) => {
   const session = await mongoose.startSession();
   session.startTransaction();
 
   try {
+    checkCredentials(req.body);
+
     const { name, email, password } = req.body;
 
     // Check if a user already exists
@@ -49,6 +60,8 @@ export const signUp = async (req, res, next) => {
 
 export const signIn = async (req, res, next) => {
   try {
+    checkCredentials(req.body);
+
     const { email, password } = req.body;
 
     const user = await User.findOne({ email });
